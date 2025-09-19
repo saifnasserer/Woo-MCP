@@ -7,7 +7,7 @@ from mcp.server.fastmcp import FastMCP
 from tools.product_management import (
     get_products, get_product_by_id, create_product, update_product, 
     bulk_update_products, duplicate_product, create_product_with_arabic_template,
-    search_products
+    search_products, get_categories
 )
 from tools.variation_management import (
     get_variations, get_variation_by_id, create_variation, update_variation,
@@ -66,6 +66,16 @@ def search_products_tool(search_term: str, per_page: int = 20, include_descripti
     return search_products(search_term, per_page, include_description)
 
 @mcp.tool()
+def get_categories_tool(per_page: int = 50, search: str = None) -> str:
+    """Get product categories from WooCommerce store.
+    
+    Args:
+        per_page: Number of categories to return (max 100)
+        search: Search for categories by name or description
+    """
+    return get_categories(per_page, search)
+
+@mcp.tool()
 def get_product_by_id_tool(product_id: int) -> str:
     """Get detailed information about a specific product."""
     return get_product_by_id(product_id)
@@ -102,12 +112,13 @@ def update_product_tool(
     focus_keyword: str = None,
     price: str = None,
     sale_price: str = None,
-    status: str = None
+    status: str = None,
+    category_ids: list = None
 ) -> str:
-    """Update product information including descriptions and SEO metadata."""
+    """Update product information including descriptions, SEO metadata, and categories."""
     return update_product(
         product_id, description, short_description, meta_title,
-        meta_description, focus_keyword, price, sale_price, status
+        meta_description, focus_keyword, price, sale_price, status, category_ids
     )
 
 @mcp.tool()

@@ -195,7 +195,8 @@ def update_product(
     focus_keyword: Optional[str] = None,
     price: Optional[str] = None,
     sale_price: Optional[str] = None,
-    status: Optional[str] = None
+    status: Optional[str] = None,
+    category_ids: Optional[List[int]] = None
 ) -> str:
     """Update product information including descriptions and SEO metadata."""
     try:
@@ -216,6 +217,9 @@ def update_product(
             
         if status:
             update_data['status'] = status
+            
+        if category_ids:
+            update_data['categories'] = [{'id': cat_id} for cat_id in category_ids]
 
         meta_data = []
         if meta_title:
@@ -261,6 +265,8 @@ def update_product(
             result += f"✅ Sale price updated to {sale_price}\n"
         if status:
             result += f"✅ Status updated to {status}\n"
+        if category_ids:
+            result += f"✅ Categories updated to {category_ids}\n"
 
         result += f"\nProduct: {updated_product['name']}"
 
@@ -614,3 +620,38 @@ def search_products(search_term: str, per_page: int = 20, include_description: b
         
     except Exception as e:
         return f"Error searching products: {str(e)}"
+
+
+def get_categories(per_page: int = 50, search: Optional[str] = None) -> str:
+    """Get product categories from WooCommerce store."""
+    try:
+        client = get_woo_client()
+        params = {'per_page': min(per_page, 100)}
+        
+        if search:
+            params['search'] = search
+        
+        categories = client.get_categories(**params)
+        
+        if not categories:
+            search_msg = f" for search term '{search}'" if search else ""
+            return f"No categories found{search_msg}."
+        
+        search_msg = f" (searching for '{search}')" if search else ""
+        result = f"Found {len(categories)} categories{search_msg}:\n\n"
+        
+        for category in categories:
+            result += f"ID: {category['id']}\n"
+            result += f"Name: {category['name']}\n"
+            result += f"Slug: {category['slug']}\n"
+            result += f"Description: {category.get('description', 'No description')}\n"
+            result += f"Count: {category.get('count', 0)} products\n"
+            result += f"Parent: {category.get('parent', 0)}\n"
+            result += f"Display: {category.get('display', 'default')}\n"
+            result += f"Image: {category.get('image', {}).get('src', 'No image')}\n"
+            result += "\n"
+        
+        return result
+        
+    except Exception as e:
+        return f"Error fetching categories: {str(e)}"
