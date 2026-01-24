@@ -102,6 +102,54 @@ class WooClient:
             logger.error(f"Failed to fetch categories: {e}")
             raise
 
+    def create_category(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a new product category."""
+        try:
+            response = self.api.post("products/categories", data)
+            if response.status_code == 201:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to create category: {e}")
+            raise
+
+    def update_category(self, category_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Update an existing product category."""
+        try:
+            response = self.api.put(f"products/categories/{category_id}", data)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to update category {category_id}: {e}")
+            raise
+
+    def delete_category(self, category_id: int) -> bool:
+        """Delete a product category."""
+        try:
+            response = self.api.delete(f"products/categories/{category_id}", params={"force": True})
+            if response.status_code == 200:
+                return True
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to delete category {category_id}: {e}")
+            raise
+
+    def delete_product(self, product_id: int, force: bool = False) -> bool:
+        """Delete a product."""
+        try:
+            response = self.api.delete(f"products/{product_id}", params={"force": force})
+            if response.status_code == 200:
+                return True
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to delete product {product_id}: {e}")
+            raise
+
     def create_product(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Create a new product."""
         try:
@@ -409,4 +457,108 @@ class WooClient:
             return product.get('attributes', [])
         except Exception as e:
             logger.error(f"Failed to fetch attributes for product {product_id}: {e}")
+            raise
+
+    # ============================================================================
+    # ORDER MANAGEMENT METHODS
+    # ============================================================================
+
+    def get_order(self, order_id: int) -> Optional[Dict[str, Any]]:
+        """Get a specific order by ID."""
+        try:
+            response = self.api.get(f"orders/{order_id}")
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to fetch order {order_id}: {e}")
+            raise
+
+    def create_order(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a new order."""
+        try:
+            response = self.api.post("orders", data)
+            if response.status_code == 201:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to create order: {e}")
+            raise
+
+    def update_order(self, order_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Update an existing order."""
+        try:
+            response = self.api.put(f"orders/{order_id}", data)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to update order {order_id}: {e}")
+            raise
+
+    def delete_order(self, order_id: int) -> bool:
+        """Delete an order."""
+        try:
+            response = self.api.delete(f"orders/{order_id}")
+            if response.status_code == 200:
+                return True
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to delete order {order_id}: {e}")
+            raise
+
+    # ============================================================================
+    # CUSTOMER MANAGEMENT METHODS
+    # ============================================================================
+
+    def get_customers(self, **params) -> List[Dict[str, Any]]:
+        """Get customers from WooCommerce."""
+        try:
+            response = self.api.get("customers", params=params)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to fetch customers: {e}")
+            raise
+
+    def get_customer(self, customer_id: int) -> Optional[Dict[str, Any]]:
+        """Get a specific customer by ID."""
+        try:
+            response = self.api.get(f"customers/{customer_id}")
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to fetch customer {customer_id}: {e}")
+            raise
+
+    def create_customer(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a new customer."""
+        try:
+            response = self.api.post("customers", data)
+            if response.status_code == 201:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to create customer: {e}")
+            raise
+
+    def update_customer(self, customer_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Update an existing customer."""
+        try:
+            response = self.api.put(f"customers/{customer_id}", data)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
+        except Exception as e:
+            logger.error(f"Failed to update customer {customer_id}: {e}")
             raise

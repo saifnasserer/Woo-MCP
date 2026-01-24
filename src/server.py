@@ -6,18 +6,27 @@ from mcp.server.fastmcp import FastMCP
 # Import organized modules
 from tools.product_management import (
     get_products, get_product_by_id, create_product, update_product, 
-    bulk_update_products, duplicate_product, create_product_with_arabic_template,
-    search_products, get_categories
+    bulk_update_products, duplicate_product, search_products,
+    set_product_attributes, delete_product
 )
 from tools.variation_management import (
-    get_variations, get_variation_by_id, create_variation, update_variation,
-    delete_variation, get_product_attributes, bulk_variation_operations,
-    create_variation_with_attributes
+    get_variations, get_variation_by_id, update_variation, delete_variation,
+    create_variations_with_correct_pricing, create_laptop_variations_example,
+    create_dell_variations_example, debug_product_attributes, test_variation_creation
 )
 # Note: interactive_product_creation.py was deleted
 from tools.analytics_tools import (
     analyze_products, audit_product_images, get_sales_analytics,
     inventory_alerts, performance_dashboard
+)
+from tools.order_management import (
+    get_orders, get_order_by_id, create_order, update_order, delete_order
+)
+from tools.customer_management import (
+    get_customers, get_customer_by_id, create_customer, update_customer
+)
+from tools.category_management import (
+    get_categories, create_category, update_category, delete_category
 )
 from tools.image_management import (
     upload_product_images, set_product_images, upload_and_set_product_images,
@@ -76,35 +85,40 @@ def get_categories_tool(per_page: int = 50, search: str = None) -> str:
     return get_categories(per_page, search)
 
 @mcp.tool()
+def create_category_tool(
+    name: str,
+    description: str = None,
+    parent: int = 0,
+    image_id: int = None
+) -> str:
+    """Create a new product category."""
+    return create_category(name, description, parent, image_id)
+
+@mcp.tool()
+def update_category_tool(
+    category_id: int,
+    name: str = None,
+    description: str = None,
+    parent: int = None,
+    image_id: int = None
+) -> str:
+    """Update an existing category. Only provide fields to update."""
+    return update_category(category_id, name, description, parent, image_id)
+
+@mcp.tool()
+def delete_category_tool(category_id: int) -> str:
+    """Delete a category."""
+    return delete_category(category_id)
+
+@mcp.tool()
 def get_product_by_id_tool(product_id: int) -> str:
     """Get detailed information about a specific product."""
     return get_product_by_id(product_id)
 
-@mcp.tool()
-def create_product_tool(
-    name: str,
-    description: str,
-    short_description: str,
-    regular_price: str,
-    sale_price: str = None,
-    status: str = "draft",
-    category_ids: list = None,
-    meta_title: str = None,
-    meta_description: str = None,
-    focus_keyword: str = None,
-    stock_status: str = "instock",
-    stock_quantity: int = None
-) -> str:
-    """Create a new product in WooCommerce."""
-    return create_product(
-        name, description, short_description, regular_price,
-        sale_price, status, category_ids, meta_title, 
-        meta_description, focus_keyword, stock_status, stock_quantity
-    )
 
 @mcp.tool()
 def update_product_tool(
-        product_id: int,
+    product_id: int,
     description: str = None,
     short_description: str = None,
     meta_title: str = None,
@@ -113,13 +127,32 @@ def update_product_tool(
     price: str = None,
     sale_price: str = None,
     status: str = None,
-    category_ids: list = None
+    category_ids: list = None,
+    name: str = None,
+    stock_status: str = None
 ) -> str:
-    """Update product information including descriptions, SEO metadata, and categories."""
+    """Update product information including descriptions, SEO metadata, categories, name, and stock status."""
     return update_product(
         product_id, description, short_description, meta_title,
-        meta_description, focus_keyword, price, sale_price, status, category_ids
+        meta_description, focus_keyword, price, sale_price, status, category_ids, name, stock_status
     )
+
+@mcp.tool()
+def set_product_attributes_tool(product_id: int, attributes: list) -> str:
+    """Set attributes for a product (e.g., for Variable products).
+    
+    Args:
+        product_id: Product ID
+        attributes: List of attributes. Each attribute dict should look like:
+            {
+                "name": "Size",
+                "position": 0,
+                "visible": True,
+                "variation": True,
+                "options": ["S", "M", "L"]
+            }
+    """
+    return set_product_attributes(product_id, attributes)
 
 @mcp.tool()
 def bulk_update_products_tool(updates: list) -> str:
@@ -132,7 +165,12 @@ def duplicate_product_tool(product_id: int, new_name: str = None) -> str:
     return duplicate_product(product_id, new_name)
 
 @mcp.tool()
-def create_product_with_arabic_template_tool(
+def delete_product_tool(product_id: int, force: bool = False) -> str:
+    """Delete a product."""
+    return delete_product(product_id, force)
+
+@mcp.tool()
+def create_product_tool(
     name: str,
     description: str,
     short_description: str,
@@ -146,16 +184,18 @@ def create_product_with_arabic_template_tool(
     meta_description: str = None,
     focus_keyword: str = None,
     image_sources: list = None,
-    resize_images: bool = True
+    resize_images: bool = True,
+    type: str = "simple",
+    attributes: list = None
 ) -> str:
-    """Create a new product with provided descriptions and automatic image processing."""
-    return create_product_with_arabic_template(
+    """Create a new product with provided details. Supports Simple and Variable products."""
+    return create_product(
         name, description, short_description, regular_price, sale_price, status,
         category_ids, stock_status, stock_quantity, meta_title, meta_description,
-        focus_keyword, image_sources, resize_images
+        focus_keyword, image_sources, resize_images, type, attributes
     )
 
-# Removed: create_product_interactive_tool - replaced by create_product_with_arabic_template_tool
+# Removed: create_product_interactive_tool - replaced by create_product_tool
 
 # ============================================================================
 # PRODUCT VARIATION MANAGEMENT TOOLS
@@ -170,25 +210,6 @@ def get_variations_tool(product_id: int, per_page: int = 10) -> str:
 def get_variation_by_id_tool(product_id: int, variation_id: int) -> str:
     """Get detailed information about a specific variation."""
     return get_variation_by_id(product_id, variation_id)
-
-@mcp.tool()
-def create_variation_tool(
-    product_id: int,
-    regular_price: str,
-    attributes: list,
-    sku: str = None,
-    sale_price: str = None,
-    stock_status: str = "instock",
-    stock_quantity: int = None,
-    manage_stock: bool = False,
-    weight: str = None,
-    description: str = None
-) -> str:
-    """Create a new variation for a product."""
-    return create_variation(
-        product_id, regular_price, attributes, sku, sale_price,
-        stock_status, stock_quantity, manage_stock, weight, description
-    )
 
 @mcp.tool()
 def update_variation_tool(
@@ -216,34 +237,130 @@ def delete_variation_tool(product_id: int, variation_id: int) -> str:
     return delete_variation(product_id, variation_id)
 
 @mcp.tool()
-def get_product_attributes_tool(product_id: int) -> str:
-    """Get available attributes for a product (useful for creating variations)."""
-    return get_product_attributes(product_id)
-
-@mcp.tool()
-def bulk_variation_operations_tool(operations: list) -> str:
-    """Perform bulk operations on variations (create, update, delete)."""
-    return bulk_variation_operations(operations)
-
-@mcp.tool()
-def create_variation_with_attributes_tool(
+def create_variations_with_correct_pricing_tool(
     product_id: int,
     attribute_combinations: list,
     base_price: str,
-    price_variations: dict = None,
+    pricing_rules: dict,
     sku_prefix: str = None,
     stock_status: str = "instock",
     stock_quantity: int = None
 ) -> str:
-    """Create multiple variations with different attribute combinations."""
-    return create_variation_with_attributes(
-        product_id, attribute_combinations, base_price, price_variations,
+    """Create multiple variations with correct WooCommerce API format and pricing."""
+    return create_variations_with_correct_pricing(
+        product_id, attribute_combinations, base_price, pricing_rules,
         sku_prefix, stock_status, stock_quantity
     )
+
+@mcp.tool()
+def create_laptop_variations_example_tool(
+    product_id: int,
+    base_price: str = "2000"
+) -> str:
+    """Create laptop variations with RAM and Storage options based on the variations file."""
+    return create_laptop_variations_example(product_id, base_price)
+
+@mcp.tool()
+def create_dell_variations_example_tool(
+    product_id: int,
+    base_price: str = "16500"
+) -> str:
+    """Create Dell Precision 5550 variations with Arabic attributes."""
+    return create_dell_variations_example(product_id, base_price)
+
+@mcp.tool()
+def debug_product_attributes_tool(product_id: int) -> str:
+    """Debug function to show product attributes and help troubleshoot variation creation."""
+    return debug_product_attributes(product_id)
+
+@mcp.tool()
+def test_variation_creation_tool(product_id: int) -> str:
+    """Test function to debug variation creation with detailed API call information."""
+    return test_variation_creation(product_id)
 
 # Note: get_categories_list_tool and validate_product_data_tool removed as interactive_product_creation.py was deleted
 
 # Removed: create_product_with_validation_tool - replaced by create_product_with_arabic_template_tool
+
+# ============================================================================
+# ORDER MANAGEMENT TOOLS
+# ============================================================================
+
+@mcp.tool()
+def get_orders_tool(status: str = None, customer: int = None, per_page: int = 10) -> str:
+    """Get orders from WooCommerce store with filtering options."""
+    return get_orders(status, customer, per_page)
+
+@mcp.tool()
+def get_order_tool(order_id: int) -> str:
+    """Get detailed information about a specific order."""
+    return get_order_by_id(order_id)
+
+@mcp.tool()
+def create_order_tool(
+    payment_method: str = "bacs",
+    payment_method_title: str = "Direct Bank Transfer",
+    set_paid: bool = False,
+    billing: dict = None,
+    shipping: dict = None,
+    line_items: list = None,
+    status: str = "pending"
+) -> str:
+    """Create a new order programmatically."""
+    return create_order(payment_method, payment_method_title, set_paid, billing, shipping, line_items, status)
+
+@mcp.tool()
+def update_order_tool(
+    order_id: int,
+    status: str = None,
+    note: str = None
+) -> str:
+    """Update an order's status or add a note."""
+    return update_order(order_id, status, note)
+
+@mcp.tool()
+def delete_order_tool(order_id: int) -> str:
+    """Delete an order."""
+    return delete_order(order_id)
+
+# ============================================================================
+# CUSTOMER MANAGEMENT TOOLS
+# ============================================================================
+
+@mcp.tool()
+def get_customers_tool(search: str = None, role: str = "all", per_page: int = 10) -> str:
+    """Get customers from WooCommerce store with search and filtering."""
+    return get_customers(search, role, per_page)
+
+@mcp.tool()
+def get_customer_tool(customer_id: int) -> str:
+    """Get detailed profile for a specific customer."""
+    return get_customer_by_id(customer_id)
+
+@mcp.tool()
+def create_customer_tool(
+    email: str,
+    first_name: str,
+    last_name: str,
+    username: str,
+    password: str = None,
+    billing: dict = None,
+    shipping: dict = None
+) -> str:
+    """Register a new customer."""
+    return create_customer(email, first_name, last_name, username, password, billing, shipping)
+
+@mcp.tool()
+def update_customer_tool(
+    customer_id: int,
+    email: str = None,
+    first_name: str = None,
+    last_name: str = None,
+    billing: dict = None,
+    shipping: dict = None
+) -> str:
+    """Update customer information."""
+    return update_customer(customer_id, email, first_name, last_name, billing, shipping)
 
 # ============================================================================
 # MEDIA MANAGEMENT TOOLS (Consolidated in Image Management Section)

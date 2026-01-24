@@ -98,94 +98,6 @@ def get_product_by_id(product_id: int) -> str:
         return f"Error fetching product: {str(e)}"
 
 
-def create_product(
-    name: str,
-    description: str,
-    short_description: str,
-    regular_price: str,
-    sale_price: Optional[str] = None,
-    status: str = "draft",
-    category_ids: Optional[List[int]] = None,
-    meta_title: Optional[str] = None,
-    meta_description: Optional[str] = None,
-    focus_keyword: Optional[str] = None,
-    stock_status: str = "instock",
-    stock_quantity: Optional[int] = None
-) -> str:
-    """Create a new product in WooCommerce."""
-    try:
-        client = get_woo_client()
-        
-        # Build product data
-        product_data = {
-            'name': name,
-            'type': 'simple',
-            'description': description,
-            'short_description': short_description,
-            'regular_price': regular_price,
-            'status': status,
-            'stock_status': stock_status,
-            'manage_stock': True if stock_quantity else False
-        }
-        
-        if sale_price:
-            product_data['sale_price'] = sale_price
-            
-        if stock_quantity:
-            product_data['stock_quantity'] = stock_quantity
-            
-        if category_ids:
-            product_data['categories'] = [{'id': cat_id} for cat_id in category_ids]
-        
-        # Add SEO metadata (RankMath focus)
-        meta_data = []
-        if meta_title:
-            meta_data.append({
-                'key': 'rank_math_title',
-                'value': meta_title
-            })
-        if meta_description:
-            meta_data.append({
-                'key': 'rank_math_description',
-                'value': meta_description
-            })
-        if focus_keyword:
-            meta_data.append({
-                'key': 'rank_math_focus_keyword',
-                'value': focus_keyword
-            })
-            # Add content optimization hints for RankMath
-            meta_data.extend([
-                {
-                    'key': 'rank_math_contentai_score',
-                    'value': '1'  # Indicate content has been optimized
-                }
-            ])
-        
-        if meta_data:
-            product_data['meta_data'] = meta_data
-        
-        # Create product
-        created_product = client.create_product(product_data)
-        
-        result = f"✅ Successfully created product!\n\n"
-        result += f"Product ID: {created_product['id']}\n"
-        result += f"Name: {created_product['name']}\n"
-        result += f"Status: {created_product['status']}\n"
-        result += f"Price: {created_product['price']}\n"
-        result += f"Stock Status: {created_product['stock_status']}\n\n"
-        
-        if meta_title:
-            result += f"✅ SEO Title: {meta_title}\n"
-        if meta_description:
-            result += f"✅ SEO Description: {meta_description}\n"
-            
-        return result
-        
-    except Exception as e:
-        return f"Error creating product: {str(e)}"
-
-
 def update_product(
     product_id: int,
     description: Optional[str] = None,
@@ -196,12 +108,17 @@ def update_product(
     price: Optional[str] = None,
     sale_price: Optional[str] = None,
     status: Optional[str] = None,
-    category_ids: Optional[List[int]] = None
+    category_ids: Optional[List[int]] = None,
+    name: Optional[str] = None,
+    stock_status: Optional[str] = None
 ) -> str:
     """Update product information including descriptions and SEO metadata."""
     try:
         client = get_woo_client()
         update_data = {}
+
+        if name:
+            update_data['name'] = name
 
         if description:
             update_data['description'] = description
@@ -217,6 +134,9 @@ def update_product(
             
         if status:
             update_data['status'] = status
+
+        if stock_status:
+            update_data['stock_status'] = stock_status
             
         if category_ids:
             update_data['categories'] = [{'id': cat_id} for cat_id in category_ids]
@@ -251,6 +171,8 @@ def update_product(
 
         result = f"Successfully updated product ID {product_id}:\n\n"
 
+        if name:
+            result += f"✅ Name updated\n"
         if description:
             result += f"✅ Description updated\n"
         if short_description:
@@ -265,6 +187,8 @@ def update_product(
             result += f"✅ Sale price updated to {sale_price}\n"
         if status:
             result += f"✅ Status updated to {status}\n"
+        if stock_status:
+            result += f"✅ Stock status updated to {stock_status}\n"
         if category_ids:
             result += f"✅ Categories updated to {category_ids}\n"
 
@@ -397,7 +321,19 @@ def duplicate_product(product_id: int, new_name: Optional[str] = None) -> str:
         return f"Error duplicating product: {str(e)}"
 
 
-def create_product_with_arabic_template(
+def delete_product(product_id: int, force: bool = False) -> str:
+    """Delete a product."""
+    try:
+        client = get_woo_client()
+        if client.delete_product(product_id, force):
+            return f"✅ Product {product_id} deleted successfully."
+        else:
+            return f"❌ Failed to delete product {product_id}."
+    except Exception as e:
+        return f"Error deleting product: {str(e)}"
+
+
+def create_product(
     name: str,
     description: str,
     short_description: str,
@@ -411,30 +347,12 @@ def create_product_with_arabic_template(
     meta_description: Optional[str] = None,
     focus_keyword: Optional[str] = None,
     image_sources: Optional[List[str]] = None,
-    resize_images: bool = True
+    resize_images: bool = True,
+    type: str = "simple",
+    attributes: Optional[List[Dict[str, Any]]] = None
 ) -> str:
     """
-    Create a new product with provided descriptions and automatic image processing.
-    New flow: 1) Create product with provided content, 2) Call resize tool, 3) Upload images, 4) Put everything in place
-    
-    Args:
-        name: Product name
-        description: Product description (provided)
-        short_description: Product short description (provided)
-        regular_price: Regular price
-        sale_price: Optional sale price
-        status: Product status (default: draft)
-        category_ids: List of category IDs
-        stock_status: Stock status (default: instock)
-        stock_quantity: Stock quantity
-        meta_title: SEO title (optional)
-        meta_description: SEO description (optional)
-        focus_keyword: Focus keyword (optional)
-        image_sources: List of image sources (file paths or URLs)
-        resize_images: Whether to resize images to square format
-        
-    Returns:
-        String with creation result
+    Create a new product with provided details. Supports Simple and Variable products.
     """
     try:
         # Step 1: Create the product with provided content
@@ -443,7 +361,7 @@ def create_product_with_arabic_template(
         # Build product data
         product_data = {
             'name': name,
-            'type': 'simple',
+            'type': type,
             'description': description,
             'short_description': short_description,
             'regular_price': regular_price,
@@ -460,6 +378,9 @@ def create_product_with_arabic_template(
             
         if category_ids:
             product_data['categories'] = [{'id': cat_id} for cat_id in category_ids]
+
+        if attributes:
+            product_data['attributes'] = attributes
         
         # Add SEO metadata (RankMath focus) if provided
         meta_data = []
@@ -622,36 +543,31 @@ def search_products(search_term: str, per_page: int = 20, include_description: b
         return f"Error searching products: {str(e)}"
 
 
-def get_categories(per_page: int = 50, search: Optional[str] = None) -> str:
-    """Get product categories from WooCommerce store."""
+
+def set_product_attributes(
+    product_id: int,
+    attributes: List[Dict[str, Any]]
+) -> str:
+    """
+    Set attributes for a product (e.g., for Variable products).
+    
+    Args:
+        product_id: Product ID
+        attributes: List of attributes. Example:
+            [
+                {
+                    "name": "Size",
+                    "position": 0,
+                    "visible": True,
+                    "variation": True,
+                    "options": ["S", "M", "L"]
+                }
+            ]
+    """
     try:
         client = get_woo_client()
-        params = {'per_page': min(per_page, 100)}
-        
-        if search:
-            params['search'] = search
-        
-        categories = client.get_categories(**params)
-        
-        if not categories:
-            search_msg = f" for search term '{search}'" if search else ""
-            return f"No categories found{search_msg}."
-        
-        search_msg = f" (searching for '{search}')" if search else ""
-        result = f"Found {len(categories)} categories{search_msg}:\n\n"
-        
-        for category in categories:
-            result += f"ID: {category['id']}\n"
-            result += f"Name: {category['name']}\n"
-            result += f"Slug: {category['slug']}\n"
-            result += f"Description: {category.get('description', 'No description')}\n"
-            result += f"Count: {category.get('count', 0)} products\n"
-            result += f"Parent: {category.get('parent', 0)}\n"
-            result += f"Display: {category.get('display', 'default')}\n"
-            result += f"Image: {category.get('image', {}).get('src', 'No image')}\n"
-            result += "\n"
-        
-        return result
-        
+        data = {'attributes': attributes}
+        updated_product = client.update_product(product_id, data)
+        return f"✅ Attributes set for product {product_id}. Current attributes: {len(updated_product.get('attributes', []))}"
     except Exception as e:
-        return f"Error fetching categories: {str(e)}"
+        return f"Error setting attributes: {str(e)}"

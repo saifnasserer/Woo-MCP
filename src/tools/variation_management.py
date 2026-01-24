@@ -1,7 +1,9 @@
 """
-Product Variation Management Tools for WooCommerce MCP Server
+Fixed Product Variation Management Tools for WooCommerce MCP Server
+Based on WooCommerce REST API v3 Documentation
 """
 from typing import Optional, Dict, Any, List
+import json
 from woo_client import WooClient
 
 _woo_client: Optional[WooClient] = None
@@ -91,68 +93,6 @@ def get_variation_by_id(product_id: int, variation_id: int) -> str:
         
     except Exception as e:
         return f"Error fetching variation: {str(e)}"
-
-
-def create_variation(
-    product_id: int,
-    regular_price: str,
-    attributes: List[Dict[str, Any]],
-    sku: Optional[str] = None,
-    sale_price: Optional[str] = None,
-    stock_status: str = "instock",
-    stock_quantity: Optional[int] = None,
-    manage_stock: bool = False,
-    weight: Optional[str] = None,
-    description: Optional[str] = None
-) -> str:
-    """Create a new variation for a product."""
-    try:
-        client = get_woo_client()
-        
-        # Build variation data
-        variation_data = {
-            'regular_price': regular_price,
-            'attributes': attributes,
-            'stock_status': stock_status,
-            'manage_stock': manage_stock
-        }
-        
-        if sku:
-            variation_data['sku'] = sku
-        if sale_price:
-            variation_data['sale_price'] = sale_price
-        if stock_quantity is not None:
-            variation_data['stock_quantity'] = stock_quantity
-        if weight:
-            variation_data['weight'] = weight
-        if description:
-            variation_data['description'] = description
-        
-        # Create variation
-        created_variation = client.create_variation(product_id, variation_data)
-        
-        result = f"✅ Successfully created variation!\n\n"
-        result += f"Variation ID: {created_variation['id']}\n"
-        result += f"Product ID: {product_id}\n"
-        result += f"SKU: {created_variation.get('sku', 'N/A')}\n"
-        result += f"Price: {created_variation.get('price', 'N/A')}\n"
-        result += f"Regular Price: {created_variation.get('regular_price', 'N/A')}\n"
-        if sale_price:
-            result += f"Sale Price: {created_variation.get('sale_price', 'N/A')}\n"
-        result += f"Stock Status: {created_variation.get('stock_status', 'N/A')}\n"
-        if stock_quantity is not None:
-            result += f"Stock Quantity: {created_variation.get('stock_quantity', 'N/A')}\n"
-        
-        # Display attributes
-        if created_variation.get('attributes'):
-            result += "\nAttributes:\n"
-            for attr in created_variation['attributes']:
-                result += f"  - {attr.get('name', 'Unknown')}: {attr.get('option', 'N/A')}\n"
-        
-        return result
-        
-    except Exception as e:
-        return f"Error creating variation: {str(e)}"
 
 
 def update_variation(
@@ -262,136 +202,28 @@ def delete_variation(product_id: int, variation_id: int) -> str:
         return f"Error deleting variation: {str(e)}"
 
 
-def get_product_attributes(product_id: int) -> str:
-    """Get available attributes for a product (useful for creating variations)."""
-    try:
-        client = get_woo_client()
-        attributes = client.get_product_attributes(product_id)
-        
-        if not attributes:
-            return f"No attributes found for product ID {product_id}."
-        
-        result = f"Available attributes for product ID {product_id}:\n\n"
-        
-        for attr in attributes:
-            result += f"Attribute ID: {attr.get('id', 'N/A')}\n"
-            result += f"Name: {attr.get('name', 'N/A')}\n"
-            result += f"Slug: {attr.get('slug', 'N/A')}\n"
-            result += f"Type: {attr.get('type', 'N/A')}\n"
-            result += f"Order by: {attr.get('order_by', 'N/A')}\n"
-            result += f"Has archives: {attr.get('has_archives', False)}\n"
-            
-            # Display options if available
-            if attr.get('options'):
-                result += f"Options: {', '.join(attr['options'])}\n"
-            
-            result += "\n"
-        
-        return result
-        
-    except Exception as e:
-        return f"Error fetching product attributes: {str(e)}"
-
-
-def bulk_variation_operations(operations: List[Dict[str, Any]]) -> str:
-    """Perform bulk operations on variations (create, update, delete)."""
-    try:
-        client = get_woo_client()
-        results = []
-        errors = []
-        
-        for operation in operations:
-            try:
-                op_type = operation.get('operation')
-                product_id = operation.get('product_id')
-                
-                if not op_type or not product_id:
-                    errors.append("Missing operation type or product_id")
-                    continue
-                
-                if op_type == 'create':
-                    variation_data = operation.get('data', {})
-                    if not variation_data.get('regular_price') or not variation_data.get('attributes'):
-                        errors.append("Create operation missing required fields: regular_price, attributes")
-                        continue
-                    
-                    created = client.create_variation(product_id, variation_data)
-                    results.append(f"✅ Created variation ID {created['id']} for product {product_id}")
-                
-                elif op_type == 'update':
-                    variation_id = operation.get('variation_id')
-                    update_data = operation.get('data', {})
-                    
-                    if not variation_id:
-                        errors.append("Update operation missing variation_id")
-                        continue
-                    
-                    if not update_data:
-                        errors.append("Update operation missing data")
-                        continue
-                    
-                    updated = client.update_variation(product_id, variation_id, update_data)
-                    results.append(f"✅ Updated variation ID {variation_id} for product {product_id}")
-                
-                elif op_type == 'delete':
-                    variation_id = operation.get('variation_id')
-                    
-                    if not variation_id:
-                        errors.append("Delete operation missing variation_id")
-                        continue
-                    
-                    success = client.delete_variation(product_id, variation_id)
-                    if success:
-                        results.append(f"✅ Deleted variation ID {variation_id} for product {product_id}")
-                    else:
-                        errors.append(f"Failed to delete variation ID {variation_id}")
-                
-                else:
-                    errors.append(f"Unknown operation type: {op_type}")
-                    
-            except Exception as e:
-                errors.append(f"Failed to process operation: {str(e)}")
-        
-        # Generate summary
-        result = f"Bulk Variation Operations Results\n"
-        result += f"{'=' * 35}\n\n"
-        result += f"Successful operations: {len(results)}\n"
-        result += f"Errors: {len(errors)}\n\n"
-        
-        if results:
-            result += "Successful Operations:\n"
-            for success in results:
-                result += f"{success}\n"
-            result += "\n"
-        
-        if errors:
-            result += "Errors:\n"
-            for error in errors:
-                result += f"❌ {error}\n"
-        
-        return result
-        
-    except Exception as e:
-        return f"Error in bulk variation operations: {str(e)}"
-
-
-def create_variation_with_attributes(
+def create_variations_with_correct_pricing(
     product_id: int,
     attribute_combinations: List[Dict[str, str]],
     base_price: str,
-    price_variations: Optional[Dict[str, str]] = None,
+    pricing_rules: Dict[str, Any],
     sku_prefix: Optional[str] = None,
     stock_status: str = "instock",
     stock_quantity: Optional[int] = None
 ) -> str:
     """
-    Create multiple variations with different attribute combinations.
+    Create multiple variations with correct WooCommerce API format and pricing.
+    
+    Based on WooCommerce REST API v3 documentation:
+    https://woocommerce.github.io/woocommerce-rest-api-docs/#product-variations
     
     Args:
         product_id: The product ID to create variations for
-        attribute_combinations: List of attribute combinations, each containing attribute names and values
+        attribute_combinations: List of attribute combinations
         base_price: Base price for variations
-        price_variations: Optional dict mapping attribute combinations to specific prices
+        pricing_rules: Pricing rules dict with multiple formats:
+            - "attribute:value": price (e.g., "RAM:16GB": "500")
+            - "attribute": {"value": price} (e.g., "RAM": {"16GB": "500", "32GB": "1000"})
         sku_prefix: Optional prefix for SKU generation
         stock_status: Stock status for all variations
         stock_quantity: Stock quantity for all variations
@@ -399,45 +231,62 @@ def create_variation_with_attributes(
     try:
         client = get_woo_client()
         
-        # First, get product attributes to validate
+        # Get product attributes to validate
         product_attributes = client.get_product_attributes(product_id)
         if not product_attributes:
             return f"No attributes found for product ID {product_id}. Please add attributes to the product first."
+        
+        # Debug: Show available attributes
+        debug_info = f"Available attributes for product {product_id}:\n"
+        for attr in product_attributes:
+            debug_info += f"- ID: {attr.get('id')}, Name: '{attr.get('name')}', Slug: '{attr.get('slug')}'\n"
         
         results = []
         errors = []
         
         for i, combination in enumerate(attribute_combinations):
             try:
-                # Build attributes array for this variation
+                # Build attributes array for this variation (WooCommerce API format)
                 attributes = []
                 for attr_name, attr_value in combination.items():
-                    # Find the attribute ID by name
-                    attr_id = None
+                    # Find the attribute by name (case-insensitive)
+                    found_attr = None
                     for attr in product_attributes:
-                        if attr.get('name', '').lower() == attr_name.lower():
-                            attr_id = attr.get('id')
+                        attr_name_clean = attr.get('name', '').strip()
+                        if attr_name_clean.lower() == attr_name.lower():
+                            found_attr = attr
                             break
                     
-                    if attr_id:
+                    if found_attr:
+                        # WooCommerce REST API v3 format for variation attributes
                         attributes.append({
-                            'id': attr_id,
+                            'id': found_attr.get('id'),
+                            'name': found_attr.get('name'),
                             'option': attr_value
                         })
                     else:
-                        errors.append(f"Attribute '{attr_name}' not found for product {product_id}")
-                        continue
+                        # Try to find by slug as fallback
+                        for attr in product_attributes:
+                            if attr.get('slug', '').lower() == attr_name.lower():
+                                found_attr = attr
+                                break
+                        
+                        if found_attr:
+                            attributes.append({
+                                'id': found_attr.get('id'),
+                                'name': found_attr.get('name'),
+                                'option': attr_value
+                            })
+                        else:
+                            errors.append(f"Attribute '{attr_name}' not found. Available: {[a.get('name') for a in product_attributes]}")
+                            continue
                 
                 if not attributes:
-                    errors.append(f"No valid attributes found for combination {i+1}")
+                    errors.append(f"No valid attributes found for combination {i+1}: {combination}")
                     continue
                 
-                # Determine price for this variation
-                price = base_price
-                if price_variations:
-                    combination_key = str(sorted(combination.items()))
-                    if combination_key in price_variations:
-                        price = price_variations[combination_key]
+                # Calculate price using enhanced pricing logic
+                price = calculate_correct_variation_price(base_price, combination, pricing_rules)
                 
                 # Generate SKU if prefix provided
                 sku = None
@@ -445,32 +294,58 @@ def create_variation_with_attributes(
                     attr_values = [f"{k}-{v}" for k, v in sorted(combination.items())]
                     sku = f"{sku_prefix}-{'-'.join(attr_values)}"
                 
-                # Create variation data
+                # Create variation data (WooCommerce REST API v3 format)
+                # Try different attribute formats to ensure compatibility
                 variation_data = {
                     'regular_price': price,
-                    'attributes': attributes,
-                    'stock_status': stock_status
+                    'stock_status': stock_status,
+                    'manage_stock': True if stock_quantity else False
                 }
+                
+                # Add attributes in the correct format
+                if attributes:
+                    variation_data['attributes'] = attributes
+                
+                # Alternative format: try using attribute IDs directly
+                # This is sometimes required for WooCommerce to properly set attributes
+                for attr in attributes:
+                    attr_id = attr.get('id')
+                    attr_option = attr.get('option')
+                    if attr_id and attr_option:
+                        # Use the attribute ID as key and option as value
+                        variation_data[f'attribute_{attr_id}'] = attr_option
                 
                 if sku:
                     variation_data['sku'] = sku
                 if stock_quantity is not None:
                     variation_data['stock_quantity'] = stock_quantity
-                    variation_data['manage_stock'] = True
                 
-                # Create the variation
+                # Debug: Show variation data being sent
+                debug_variation = f"Creating variation {i+1}:\n"
+                debug_variation += f"  Attributes: {attributes}\n"
+                debug_variation += f"  Price: {price}\n"
+                debug_variation += f"  SKU: {sku}\n"
+                
+                # Create the variation using WooCommerce API
                 created_variation = client.create_variation(product_id, variation_data)
-                results.append(f"✅ Created variation ID {created_variation['id']} with attributes: {combination}")
+                
+                # Verify the variation was created with correct price
+                if created_variation.get('regular_price') != price:
+                    errors.append(f"Price mismatch for variation {combination}: expected {price}, got {created_variation.get('regular_price')}")
+                
+                results.append(f"✅ Created variation ID {created_variation['id']} - {combination} - Price: {price}")
                 
             except Exception as e:
                 errors.append(f"Failed to create variation for combination {combination}: {str(e)}")
         
-        # Generate summary
-        result = f"🎉 **Variation Creation Results**\n\n"
+        # Generate enhanced summary
+        result = f"🎉 **Variation Creation Results (Fixed)**\n\n"
         result += f"Product ID: {product_id}\n"
         result += f"Base Price: {base_price}\n"
         result += f"Successful creations: {len(results)}\n"
         result += f"Errors: {len(errors)}\n\n"
+        
+        result += debug_info + "\n"
         
         if results:
             result += "**Created Variations:**\n"
@@ -486,7 +361,262 @@ def create_variation_with_attributes(
         return result
         
     except Exception as e:
-        return f"Error creating variations with attributes: {str(e)}"
+        return f"Error creating variations: {str(e)}"
 
 
+def calculate_correct_variation_price(base_price: str, combination: Dict[str, str], pricing_rules: Dict[str, Any]) -> str:
+    """
+    Calculate variation price using correct pricing logic.
+    
+    Args:
+        base_price: Base price as string
+        combination: Attribute combination dict
+        pricing_rules: Pricing rules dict
+        
+    Returns:
+        Calculated price as string
+    """
+    try:
+        base_price_float = float(base_price)
+        total_price = base_price_float
+        
+        # Method 1: Check for exact combination match
+        combination_key = ", ".join([f"{k}:{v}" for k, v in sorted(combination.items())])
+        if combination_key in pricing_rules:
+            return str(pricing_rules[combination_key])
+        
+        # Method 2: Check for individual attribute:value pricing
+        for attr_name, attr_value in combination.items():
+            attr_price_key = f"{attr_name}:{attr_value}"
+            if attr_price_key in pricing_rules:
+                attr_price = float(pricing_rules[attr_price_key])
+                total_price += attr_price
+                continue
+            
+            # Method 3: Check for attribute-specific pricing dict
+            if attr_name in pricing_rules:
+                attr_prices = pricing_rules[attr_name]
+                if isinstance(attr_prices, dict) and attr_value in attr_prices:
+                    attr_price = float(attr_prices[attr_value])
+                    total_price += attr_price
+                    continue
+        
+        return str(total_price)
+        
+    except (ValueError, TypeError) as e:
+        # Fallback to base price if calculation fails
+        return base_price
 
+
+def debug_product_attributes(product_id: int) -> str:
+    """Debug function to show product attributes and help troubleshoot variation creation."""
+    try:
+        client = get_woo_client()
+        product_attributes = client.get_product_attributes(product_id)
+        
+        if not product_attributes:
+            return f"No attributes found for product ID {product_id}."
+        
+        result = f"🔍 **Product Attributes Debug for Product ID {product_id}**\n\n"
+        result += f"Found {len(product_attributes)} attributes:\n\n"
+        
+        for i, attr in enumerate(product_attributes, 1):
+            result += f"**Attribute {i}:**\n"
+            result += f"  - ID: {attr.get('id')}\n"
+            result += f"  - Name: '{attr.get('name')}'\n"
+            result += f"  - Slug: '{attr.get('slug')}'\n"
+            result += f"  - Type: {attr.get('type')}\n"
+            result += f"  - Order: {attr.get('order')}\n"
+            result += f"  - Visible: {attr.get('visible')}\n"
+            result += f"  - Variation: {attr.get('variation')}\n"
+            
+            # Show options if available
+            if attr.get('options'):
+                result += f"  - Options: {attr.get('options')}\n"
+            
+            result += "\n"
+        
+        return result
+        
+    except Exception as e:
+        return f"Error debugging product attributes: {str(e)}"
+
+
+def test_variation_creation(product_id: int) -> str:
+    """Test function to debug variation creation with detailed API call information."""
+    try:
+        client = get_woo_client()
+        
+        # Get product attributes
+        product_attributes = client.get_product_attributes(product_id)
+        if not product_attributes:
+            return f"No attributes found for product ID {product_id}."
+        
+        # Test with a simple single attribute variation
+        test_combination = {"مساحة الرامات": "8 جيجا"}
+        
+        # Build attributes array
+        attributes = []
+        for attr_name, attr_value in test_combination.items():
+            found_attr = None
+            for attr in product_attributes:
+                if attr.get('name', '').strip().lower() == attr_name.lower():
+                    found_attr = attr
+                    break
+            
+            if found_attr:
+                attributes.append({
+                    'id': found_attr.get('id'),
+                    'name': found_attr.get('name'),
+                    'option': attr_value
+                })
+        
+        # Create test variation data with improved attribute format
+        variation_data = {
+            'regular_price': '17000',
+            'stock_status': 'instock',
+            'manage_stock': True,
+            'stock_quantity': 10
+        }
+        
+        # Add attributes in the correct format
+        if attributes:
+            variation_data['attributes'] = attributes
+            
+            # Alternative format: try using attribute IDs directly
+            for attr in attributes:
+                attr_id = attr.get('id')
+                attr_option = attr.get('option')
+                if attr_id and attr_option:
+                    variation_data[f'attribute_{attr_id}'] = attr_option
+        
+        result = f"🧪 **Test Variation Creation for Product ID {product_id}**\n\n"
+        result += f"**Test Combination:** {test_combination}\n\n"
+        result += f"**Attributes to Send:**\n"
+        for attr in attributes:
+            result += f"  - ID: {attr['id']}, Name: '{attr['name']}', Option: '{attr['option']}'\n"
+        
+        result += f"\n**Full Variation Data:**\n"
+        result += f"```json\n{json.dumps(variation_data, indent=2, ensure_ascii=False)}\n```\n\n"
+        
+        # Try to create the variation
+        try:
+            created_variation = client.create_variation(product_id, variation_data)
+            result += f"✅ **Variation Created Successfully!**\n"
+            result += f"Variation ID: {created_variation.get('id')}\n"
+            result += f"Price: {created_variation.get('regular_price')}\n"
+            result += f"Attributes: {created_variation.get('attributes', [])}\n"
+            
+            # Check if attributes were set correctly
+            if created_variation.get('attributes'):
+                result += f"\n**Created Attributes:**\n"
+                for attr in created_variation['attributes']:
+                    result += f"  - ID: {attr.get('id')}, Name: '{attr.get('name')}', Option: '{attr.get('option')}'\n"
+            else:
+                result += f"\n❌ **Warning: No attributes found in created variation!**\n"
+            
+        except Exception as e:
+            result += f"❌ **Error creating variation:** {str(e)}\n"
+        
+        return result
+        
+    except Exception as e:
+        return f"Error in test variation creation: {str(e)}"
+
+
+def create_laptop_variations_example(
+    product_id: int,
+    base_price: str = "2000"
+) -> str:
+    """
+    Example function to create laptop variations with RAM and Storage options.
+    
+    Based on the variations file provided:
+    - RAM: 8GB (+500), 16GB (+1000), 32GB (+2000)
+    - Storage: 256GB (+800), 512GB (+1500), 1TB (+2500)
+    """
+    
+    # Define attribute combinations using Arabic names
+    attribute_combinations = [
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "1 تيرا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "1 تيرا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "1 تيرا"}
+    ]
+    
+    # Define pricing rules based on the variations file using Arabic names
+    pricing_rules = {
+        # RAM pricing (مساحة الرامات)
+        "مساحة الرامات:8 جيجا": "500",
+        "مساحة الرامات:16 جيجا": "1000", 
+        "مساحة الرامات:32 جيجا": "2000",
+        
+        # Storage pricing (مساحة الهارد)
+        "مساحة الهارد:256 جيجا": "800",
+        "مساحة الهارد:512 جيجا": "1500",
+        "مساحة الهارد:1 تيرا": "2500"
+    }
+    
+    return create_variations_with_correct_pricing(
+        product_id=product_id,
+        attribute_combinations=attribute_combinations,
+        base_price=base_price,
+        pricing_rules=pricing_rules,
+        sku_prefix="LAPTOP",
+        stock_status="instock",
+        stock_quantity=10
+    )
+
+
+def create_dell_variations_example(
+    product_id: int,
+    base_price: str = "16500"
+) -> str:
+    """
+    Create Dell Precision 5550 variations with Arabic attributes.
+    
+    Based on your product attributes:
+    - مساحة الرامات (RAM): 8 جيجا, 16 جيجا, 32 جيجا
+    - مساحة الهارد (Storage): 256 جيجا, 512 جيجا, 1 تيرا
+    """
+    
+    # Define attribute combinations using the correct Arabic names
+    attribute_combinations = [
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "8 جيجا", "مساحة الهارد": "1 تيرا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "16 جيجا", "مساحة الهارد": "1 تيرا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "256 جيجا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "512 جيجا"},
+        {"مساحة الرامات": "32 جيجا", "مساحة الهارد": "1 تيرا"}
+    ]
+    
+    # Define pricing rules based on your variations file
+    pricing_rules = {
+        # RAM pricing (مساحة الرامات) - based on your variations file
+        "مساحة الرامات:8 جيجا": "500",
+        "مساحة الرامات:16 جيجا": "1000", 
+        "مساحة الرامات:32 جيجا": "2000",
+        
+        # Storage pricing (مساحة الهارد) - based on your variations file
+        "مساحة الهارد:256 جيجا": "800",
+        "مساحة الهارد:512 جيجا": "1500",
+        "مساحة الهارد:1 تيرا": "2500"
+    }
+    
+    return create_variations_with_correct_pricing(
+        product_id=product_id,
+        attribute_combinations=attribute_combinations,
+        base_price=base_price,
+        pricing_rules=pricing_rules,
+        sku_prefix="Dell-5550",
+        stock_status="instock",
+        stock_quantity=10
+    )
